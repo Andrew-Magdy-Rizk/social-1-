@@ -1,0 +1,21 @@
+import { Router } from "express";
+import { requireAuth } from "../../shared/middleware/auth.middleware.js";
+import { UserController } from "./user.controller.js";
+import { UserService } from './user.service.js';
+import { UserRepository } from './user.repository.js';
+import { FollowRepository } from './follow.repository.js';
+import { redis } from '../../config/redis.js';
+
+export const userRouter = Router();
+const cache = { get: async (key: string) => { try { return await redis.get<string>(key); } catch { return null; } }, set: async (key: string, value: string, ttl: number) => { try { await redis.set(key, value, ttl); } catch { /* MongoDB remains source of truth */ } }, delete: async (key: string) => { try { await redis.delete(key); } catch { /* cache invalidation is best effort */ } } };
+const c = new UserController(new UserService(new UserRepository(), new FollowRepository(), cache));
+userRouter.get("/me", requireAuth, c.me);
+userRouter.patch("/me", requireAuth, c.updateMe);
+userRouter.patch("/me/settings", requireAuth, c.settings);
+userRouter.get("/me/follow-requests", requireAuth, c.requests);
+userRouter.patch("/me/follow-requests/:requestId", requireAuth, c.decide);
+userRouter.get("/search", requireAuth, c.search);
+userRouter.get("/suggestions", requireAuth, c.suggestions);
+userRouter.put("/:userId/follow", requireAuth, c.follow);
+userRouter.delete("/:userId/follow", requireAuth, c.unfollow);
+userRouter.get("/:userId", c.profile);

@@ -1,0 +1,2 @@
+import type { RequestHandler } from 'express'; import { redis } from '../../config/redis.js'; import { AppError } from '../errors/app-error.js';
+export const rateLimit = (bucket: string, max: number, windowSeconds: number): RequestHandler => async (req, _res, next) => { try { const n = await redis.increment(`rl:${bucket}:${req.ip}`, windowSeconds); if (n > max) return next(new AppError(429, 'RATE_LIMITED', 'Too many requests')); next(); } catch { next(new AppError(503, 'DEPENDENCY_UNAVAILABLE', 'Rate limiter unavailable')); } };
